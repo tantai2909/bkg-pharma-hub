@@ -1,0 +1,1013 @@
+import React, { useState, useMemo } from 'react';
+import { 
+  Search, 
+  MapPin, 
+  Building2, 
+  FileText, 
+  Calendar, 
+  Phone, 
+  MoreHorizontal, 
+  CheckCircle2, 
+  Package,
+  Activity,
+  Briefcase,
+  User,
+  X,
+  TrendingUp,
+  Truck,
+  ShieldCheck,
+  Globe,
+  BarChart3,
+  Zap,
+  ArrowUpRight,
+  Sparkles,
+  MessageSquare,
+  Copy,
+  Loader2
+} from 'lucide-react';
+
+// --- GEMINI API HELPER ---
+const generateGeminiContent = async (prompt) => {
+  const apiKey = ""; // API Key sẽ được môi trường cung cấp tự động
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        }),
+      }
+    );
+    const data = await response.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || "Xin lỗi, tôi không thể tạo nội dung lúc này.";
+  } catch (error) {
+    console.error("Gemini API Error:", error);
+    return "Đã xảy ra lỗi kết nối với Gemini AI.";
+  }
+};
+
+// --- MOCK DATA ---
+const INITIAL_DATA = [
+  {
+    id: "VN-001",
+    name: "CÔNG TY CỔ PHẦN DƯỢC PHẨM IMEXPHARM",
+    address: "Số 4, đường 30/4, phường 1, TP Cao Lãnh, Đồng Tháp",
+    scope: "Thuốc không vô trùng: Viên nang cứng (Beta-lactam); Viên nang mềm; Thuốc uống dạng lỏng. Thuốc chứa kháng sinh nhóm Penicillin.",
+    standard: "EU-GMP",
+    certBody: "Cục Quản lý Dược",
+    certNumber: "345/GCN-QLD",
+    expiryDate: "19-11-2027",
+    status: "Active",
+    bkgStatus: "VIP",
+    contactPerson: "Anh Nam - Giám đốc SX",
+    phone: "0277 3851 xxx"
+  },
+  {
+    id: "VN-002",
+    name: "CÔNG TY CP DƯỢC PHẨM PHARBACO THÁI BÌNH",
+    address: "Lô CN01 - Cụm CN An Ninh, Tiền Hải, Thái Bình",
+    scope: "Thuốc không vô trùng: Viên nang cứng (Penicillin); Thuốc bột, thuốc cốm; Viên nén; Thuốc sủi bọt.",
+    standard: "WHO-GMP",
+    certBody: "Cục Quản lý Dược",
+    certNumber: "857/GCN-OLD",
+    expiryDate: "24-12-2027",
+    status: "Active",
+    bkgStatus: "Potential",
+    contactPerson: "Chị Lan - Thu mua",
+    phone: "0227 3822 xxx"
+  },
+  {
+    id: "VN-003",
+    name: "CÔNG TY TNHH LIÊN DOANH STADA-VIỆT NAM",
+    address: "63/1 Nguyễn Thị Sóc, Hóc Môn, TP.HCM",
+    scope: "Thuốc vô trùng; Viên nén, Viên nang. Xuất xưởng, đóng gói.",
+    standard: "EU-GMP",
+    certBody: "Cục Quản lý Dược",
+    certNumber: "112/GCN-QLD",
+    expiryDate: "15-08-2026",
+    status: "Warning", 
+    bkgStatus: "New",
+    contactPerson: "Anh Hùng - Kho",
+    phone: "028 3718 xxxx"
+  },
+  {
+    id: "VN-004",
+    name: "CÔNG TY CỔ PHẦN TRAPHACO",
+    address: "Ngõ 15, Đường Ngọc Hồi, Hoàng Mai, Hà Nội",
+    scope: "Thuốc từ dược liệu; Thuốc đông dược; Viên nén; Viên nang; Thuốc hoàn; Trà tan; Thuốc nước.",
+    standard: "WHO-GMP",
+    certBody: "Cục Quản lý Dược",
+    certNumber: "456/GCN-QLD",
+    expiryDate: "30-06-2028",
+    status: "Active",
+    bkgStatus: "Partner",
+    contactPerson: "Chị Mai - Marketing",
+    phone: "1800 66xx"
+  },
+  {
+    id: "VN-005",
+    name: "CÔNG TY CP DƯỢC HẬU GIANG (DHG PHARMA)",
+    address: "288 Bis Nguyễn Văn Cừ, Ninh Kiều, Cần Thơ",
+    scope: "Thuốc không vô trùng đa dạng. Thuốc chứa kháng sinh nhóm Beta-lactam.",
+    standard: "JAPAN-GMP",
+    certBody: "PMDA (Japan)",
+    certNumber: "JP-12345",
+    expiryDate: "10-10-2026",
+    status: "Active",
+    bkgStatus: "VIP",
+    contactPerson: "Anh Tuấn - CEO",
+    phone: "0292 3891 xxx"
+  },
+  {
+    id: "VN-006",
+    name: "CÔNG TY CỔ PHẦN DOMESCO",
+    address: "66 QL30, Mỹ Phú, TP. Cao Lãnh, Đồng Tháp",
+    scope: "Thuốc không vô trùng; Thuốc hóa dược; Thực phẩm chức năng.",
+    standard: "WHO-GMP",
+    certNumber: "DOM-001",
+    expiryDate: "01-01-2026",
+    status: "Warning",
+    bkgStatus: "Partner",
+    contactPerson: "Chị Thảo - QA",
+    phone: "0277 385xxxx"
+  },
+  {
+    id: "VN-007",
+    name: "CÔNG TY CỔ PHẦN PYMEPHARCO",
+    address: "166-170 Nguyễn Huệ, TP. Tuy Hòa, Phú Yên",
+    scope: "Thuốc chứa kháng sinh Cephalosporin; Thuốc tiêm bột; Viên nén.",
+    standard: "EU-GMP",
+    certNumber: "PYM-EU",
+    expiryDate: "12-12-2028",
+    status: "Active",
+    bkgStatus: "VIP",
+    contactPerson: "Anh Bảo - R&D",
+    phone: "0257 382xxxx"
+  },
+  {
+    id: "VN-008",
+    name: "CÔNG TY SANOFI VIỆT NAM",
+    address: "Lô I-8-2, Đường D8, Khu công nghệ cao, Q.9, TP.HCM",
+    scope: "Thuốc nước; Viên nén; Thuốc dùng ngoài; Đóng gói.",
+    standard: "TGA-GMP",
+    certNumber: "SAN-VN",
+    expiryDate: "20-05-2027",
+    status: "Active",
+    bkgStatus: "Potential",
+    contactPerson: "Mr. Jean - Procurement",
+    phone: "028 3730xxxx"
+  },
+  {
+    id: "VN-009",
+    name: "CÔNG TY CP DƯỢC PHẨM OPC",
+    address: "1017 Hồng Bàng, P.12, Q.6, TP.HCM",
+    scope: "Thuốc dược liệu; Cồn thuốc; Cao thuốc; Viên nang mềm.",
+    standard: "WHO-GMP",
+    certNumber: "OPC-2024",
+    expiryDate: "30-04-2025",
+    status: "Warning",
+    bkgStatus: "New",
+    contactPerson: "Chị Hạnh - Supply",
+    phone: "028 3751xxxx"
+  },
+  {
+    id: "VN-010",
+    name: "CÔNG TY CP DƯỢC - TRANG THIẾT BỊ Y TẾ BÌNH ĐỊNH (BIDIPHAR)",
+    address: "498 Nguyễn Thái Học, TP. Quy Nhơn, Bình Định",
+    scope: "Thuốc điều trị ung thư; Thuốc tiêm đông khô; Dung dịch tiêm truyền.",
+    standard: "WHO-GMP",
+    certNumber: "BDI-099",
+    expiryDate: "15-09-2027",
+    status: "Active",
+    bkgStatus: "Partner",
+    contactPerson: "Anh Dũng - Sales",
+    phone: "0256 384xxxx"
+  }
+];
+
+const OPPORTUNITIES_DATA = [
+  {
+    id: "OPP-001",
+    companyName: "CÔNG TY CỔ PHẦN DOMESCO",
+    type: "Tư vấn Pháp lý",
+    description: "Gia hạn chứng chỉ WHO-GMP (Hết hạn 01/2026)",
+    value: "500.000.000 VNĐ",
+    stage: "Đàm phán",
+    probability: "80%",
+    owner: "CS Admin"
+  },
+  {
+    id: "OPP-002",
+    companyName: "CÔNG TY CP DƯỢC PHẨM PHARBACO THÁI BÌNH",
+    type: "Cung ứng Nguyên liệu",
+    description: "Cung cấp API Amoxicillin Trihydrate (10 tấn/năm)",
+    value: "2.500.000.000 VNĐ",
+    stage: "Gửi báo giá",
+    probability: "60%",
+    owner: "CS Admin"
+  },
+  {
+    id: "OPP-003",
+    companyName: "CÔNG TY SANOFI VIỆT NAM",
+    type: "Logistics",
+    description: "Dịch vụ kho lạnh bảo quản vắc xin tại miền Bắc",
+    value: "1.200.000.000 VNĐ",
+    stage: "Khảo sát",
+    probability: "40%",
+    owner: "CS Admin"
+  },
+  {
+    id: "OPP-004",
+    companyName: "CÔNG TY TNHH LIÊN DOANH STADA-VIỆT NAM",
+    type: "Phân phối",
+    description: "Phân phối độc quyền dòng thuốc tim mạch kênh ETC",
+    value: "10.000.000.000 VNĐ",
+    stage: "Mới tiếp nhận",
+    probability: "20%",
+    owner: "CS Admin"
+  }
+];
+
+const ACTIVE_SERVICES_DATA = [
+  {
+    id: "SRV-001",
+    serviceName: "Cung ứng API Paracetamol",
+    client: "CÔNG TY CỔ PHẦN DƯỢC PHẨM IMEXPHARM",
+    category: "Supply Chain",
+    status: "Đang giao hàng",
+    progress: 75,
+    startDate: "01/01/2026",
+    endDate: "31/12/2026"
+  },
+  {
+    id: "SRV-002",
+    serviceName: "Tư vấn nâng cấp dây chuyền EU-GMP",
+    client: "CÔNG TY CP DƯỢC - TBYT BÌNH ĐỊNH (BIDIPHAR)",
+    category: "Consulting (RA/GMP)",
+    status: "Giai đoạn 2",
+    progress: 40,
+    startDate: "15/11/2025",
+    endDate: "15/11/2026"
+  },
+  {
+    id: "SRV-003",
+    serviceName: "Thuê kho GSP & Vận chuyển",
+    client: "CÔNG TY CP DƯỢC HẬU GIANG",
+    category: "Logistics",
+    status: "Ổn định",
+    progress: 100, // Ongoing monthly
+    startDate: "01/01/2025",
+    endDate: "Vô thời hạn"
+  }
+];
+
+const REGIONAL_STATS = [
+  { region: "Miền Bắc", count: 65, specialty: "Đông dược, Generic cơ bản", trend: "down", keyPlayers: ["Traphaco", "Pharbaco", "Dược Hà Tây"] },
+  { region: "Miền Trung", count: 24, specialty: "Thuốc tiêm, Nhóm niche", trend: "up", keyPlayers: ["Pymepharco", "Bidiphar"] },
+  { region: "Miền Nam", count: 112, specialty: "Đa dạng, Kháng sinh, High-tech", trend: "up", keyPlayers: ["Imexpharm", "DHG", "Stada", "Domesco"] }
+];
+
+// --- COMPONENTS ---
+
+const StatusBadge = ({ status }) => {
+  const styles = {
+    Active: "bg-green-100 text-green-700 border-green-200",
+    Warning: "bg-yellow-100 text-yellow-700 border-yellow-200",
+    Expired: "bg-red-100 text-red-700 border-red-200",
+  };
+  return (
+    <span className={`px-2 py-1 rounded-full text-xs font-medium border ${styles[status] || styles.Active}`}>
+      {status === 'Active' ? 'Đang hoạt động' : status === 'Warning' ? 'Sắp hết hạn' : 'Hết hạn'}
+    </span>
+  );
+};
+
+const BkgBadge = ({ status }) => {
+  const styles = {
+    VIP: "bg-purple-100 text-purple-700 border-purple-200",
+    Partner: "bg-blue-100 text-blue-700 border-blue-200",
+    Potential: "bg-cyan-100 text-cyan-700 border-cyan-200",
+    New: "bg-gray-100 text-gray-700 border-gray-200",
+  };
+  return (
+    <span className={`px-2 py-1 rounded-full text-xs font-bold border ${styles[status] || styles.New}`}>
+      {status}
+    </span>
+  );
+};
+
+// Sub-component: Market Intelligence View
+const MarketIntelligenceView = () => {
+  const [aiReport, setAiReport] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const handleGenerateReport = async () => {
+    setIsGenerating(true);
+    setAiReport("");
+    const prompt = `
+      Đóng vai một chuyên gia phân tích thị trường dược phẩm Việt Nam.
+      Dựa trên dữ liệu sau, hãy viết một báo cáo ngắn gọn (khoảng 100 từ) về xu hướng thị trường Q1/2026.
+      Dữ liệu:
+      - Miền Bắc: 65 nhà máy, chuyên Đông dược/Generic, xu hướng giảm nhẹ.
+      - Miền Trung: 24 nhà máy, chuyên thuốc tiêm/Niche market, xu hướng tăng.
+      - Miền Nam: 112 nhà máy, đa dạng/High-tech, xu hướng tăng mạnh.
+      - Xu hướng GMP: Dịch chuyển từ WHO-GMP sang EU-GMP/JAPAN-GMP.
+      Hãy tập trung vào cơ hội cho các dịch vụ: Cung ứng nguyên liệu (API) và Logistics lạnh.
+    `;
+    const result = await generateGeminiContent(prompt);
+    setAiReport(result);
+    setIsGenerating(false);
+  };
+
+  return (
+    <div className="p-6 h-full overflow-auto">
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <Globe className="text-blue-600" />
+          Market Intelligence
+        </h2>
+        <div className="flex gap-2">
+          <button 
+            onClick={handleGenerateReport}
+            disabled={isGenerating}
+            className="flex items-center gap-2 px-3 py-1.5 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg text-xs font-bold hover:opacity-90 transition-all shadow-md disabled:opacity-50"
+          >
+            {isGenerating ? <Loader2 size={14} className="animate-spin"/> : <Sparkles size={14} />}
+            {isGenerating ? "Đang phân tích..." : "AI Phân tích Xu hướng"}
+          </button>
+          <span className="text-xs text-slate-500 font-medium bg-slate-100 px-3 py-1.5 rounded-full flex items-center">
+            Cập nhật: Q1/2026
+          </span>
+        </div>
+      </div>
+
+      {aiReport && (
+        <div className="mb-8 p-4 bg-purple-50 border border-purple-100 rounded-xl animate-in fade-in slide-in-from-top-4 duration-500">
+          <div className="flex items-center gap-2 mb-2 text-purple-700 font-bold text-sm uppercase tracking-wide">
+            <Sparkles size={16} /> Gemini Insight
+          </div>
+          <p className="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
+            {aiReport}
+          </p>
+        </div>
+      )}
+
+      {/* 1. REGIONAL HEATMAP */}
+      <div className="mb-8">
+        <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-4 flex items-center gap-2">
+          <MapPin size={16}/> Phân bổ năng lực sản xuất
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {REGIONAL_STATS.map((stat, idx) => (
+            <div key={idx} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm relative overflow-hidden group hover:border-blue-300 transition-all">
+              <div className="absolute right-0 top-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                <Building2 size={64} className="text-blue-900" />
+              </div>
+              <div className="flex justify-between items-start mb-2">
+                <h4 className="text-lg font-bold text-slate-800">{stat.region}</h4>
+                {stat.trend === 'up' ? <TrendingUp size={20} className="text-green-500"/> : <TrendingUp size={20} className="text-slate-300"/>}
+              </div>
+              <div className="text-3xl font-bold text-blue-600 mb-1">{stat.count} <span className="text-sm font-normal text-slate-500">nhà máy</span></div>
+              <p className="text-xs text-slate-500 mb-4">Mật độ tập trung cao</p>
+              
+              <div className="space-y-2">
+                <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                    <span className="text-xs font-semibold text-slate-400 block">Thế mạnh vùng</span>
+                    <span className="text-sm font-medium text-slate-700">{stat.specialty}</span>
+                </div>
+                <div className="bg-slate-50 p-2 rounded border border-slate-100">
+                    <span className="text-xs font-semibold text-slate-400 block">Key Players</span>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {stat.keyPlayers.map(p => (
+                        <span key={p} className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px] font-medium text-slate-600">{p}</span>
+                      ))}
+                    </div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. TRENDS ANALYSIS */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm col-span-2">
+            <h3 className="text-sm font-bold text-slate-800 mb-6 flex items-center gap-2">
+              <BarChart3 size={16} className="text-purple-600"/>
+              Xu hướng nâng cấp tiêu chuẩn GMP (2024-2026)
+            </h3>
+            <div className="flex items-end gap-8 h-48 px-4 pb-2 border-b border-slate-100">
+              <div className="flex-1 flex flex-col justify-end group">
+                  <div className="text-center text-xs font-bold text-slate-600 mb-2 opacity-0 group-hover:opacity-100 transition-opacity">75%</div>
+                  <div className="w-full bg-slate-200 rounded-t-lg h-[75%] relative overflow-hidden">
+                    <div className="absolute inset-0 bg-slate-300 opacity-50"></div>
+                  </div>
+                  <div className="text-center text-xs text-slate-500 mt-2 font-medium">WHO-GMP</div>
+              </div>
+              <div className="flex-1 flex flex-col justify-end group">
+                  <div className="text-center text-xs font-bold text-blue-600 mb-2 opacity-100">18% (+5%)</div>
+                  <div className="w-full bg-blue-100 rounded-t-lg h-[40%] relative overflow-hidden">
+                    <div className="absolute inset-0 bg-blue-500 opacity-80 h-full w-full"></div>
+                  </div>
+                  <div className="text-center text-xs text-slate-500 mt-2 font-medium">EU-GMP</div>
+              </div>
+              <div className="flex-1 flex flex-col justify-end group">
+                  <div className="text-center text-xs font-bold text-purple-600 mb-2 opacity-100">7% (+2%)</div>
+                  <div className="w-full bg-purple-100 rounded-t-lg h-[25%] relative overflow-hidden">
+                    <div className="absolute inset-0 bg-purple-500 opacity-80 h-full w-full"></div>
+                  </div>
+                  <div className="text-center text-xs text-slate-500 mt-2 font-medium">JAPAN-GMP</div>
+              </div>
+            </div>
+            <div className="mt-4 flex gap-4 text-xs text-slate-500">
+              <div className="flex items-center gap-1"><div className="w-2 h-2 bg-blue-500 rounded-full"></div> Dịch chuyển mạnh sang EU-GMP để đấu thầu kênh ETC nhóm 1/2.</div>
+            </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-blue-900 to-slate-900 p-6 rounded-xl text-white shadow-lg flex flex-col justify-between">
+            <div>
+              <div className="flex items-center gap-2 mb-4 text-blue-200">
+                <Zap size={20} />
+                <span className="text-xs font-bold uppercase tracking-widest">Strategic Insight</span>
+              </div>
+              <h3 className="text-xl font-bold leading-normal mb-3">
+                Cơ hội tại thị trường "Non-Beta Lactam"
+              </h3>
+              <p className="text-blue-100 text-sm leading-relaxed opacity-90">
+                Dữ liệu cho thấy sự thiếu hụt cục bộ các nhà máy sản xuất thuốc ung thư và thuốc tiêm đông khô đạt chuẩn EU tại miền Trung.
+              </p>
+            </div>
+            <button className="flex items-center gap-2 text-xs font-bold text-blue-300 hover:text-white transition-colors mt-6">
+              Xem chi tiết báo cáo <ArrowUpRight size={14}/>
+            </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Sub-component: Opportunities View
+const OpportunitiesView = () => (
+  <div className="p-6 h-full overflow-auto">
+    <div className="flex items-center justify-between mb-6">
+      <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+        <Briefcase className="text-blue-600" />
+        Pipeline Bán Hàng
+      </h2>
+      <button className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">
+        + Thêm Cơ hội
+      </button>
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      {[
+        { label: "Tổng giá trị Pipeline", value: "14.2 Tỷ", color: "text-blue-600", bg: "bg-blue-50" },
+        { label: "Cơ hội mới", value: "4", color: "text-green-600", bg: "bg-green-50" },
+        { label: "Tỷ lệ chốt (dự kiến)", value: "45%", color: "text-purple-600", bg: "bg-purple-50" },
+        { label: "Cần xử lý gấp", value: "1", color: "text-red-600", bg: "bg-red-50" },
+      ].map((kpi, idx) => (
+        <div key={idx} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p className="text-xs text-slate-500 font-medium uppercase">{kpi.label}</p>
+          <div className={`text-2xl font-bold mt-1 ${kpi.color}`}>{kpi.value}</div>
+        </div>
+      ))}
+    </div>
+
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <table className="w-full text-left">
+        <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold">
+          <tr>
+            <th className="p-4">Khách hàng / Dự án</th>
+            <th className="p-4">Loại dịch vụ</th>
+            <th className="p-4">Giai đoạn</th>
+            <th className="p-4 text-right">Giá trị (VNĐ)</th>
+            <th className="p-4 text-center">Xác suất</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {OPPORTUNITIES_DATA.map((opp) => (
+            <tr key={opp.id} className="hover:bg-slate-50 transition-colors">
+              <td className="p-4">
+                <div className="font-semibold text-slate-800">{opp.companyName}</div>
+                <div className="text-xs text-slate-500 mt-1">{opp.description}</div>
+              </td>
+              <td className="p-4">
+                <span className="px-2 py-1 rounded border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
+                  {opp.type}
+                </span>
+              </td>
+              <td className="p-4">
+                <span className={`text-sm font-medium ${
+                  opp.stage === 'Đàm phán' ? 'text-blue-600' : 
+                  opp.stage === 'Khảo sát' ? 'text-purple-600' : 'text-slate-600'
+                }`}>
+                  {opp.stage}
+                </span>
+              </td>
+              <td className="p-4 text-right font-mono text-sm text-slate-700">{opp.value}</td>
+              <td className="p-4 text-center">
+                <div className="flex items-center justify-center gap-2">
+                  <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full rounded-full ${parseInt(opp.probability) > 50 ? 'bg-green-500' : 'bg-orange-400'}`} 
+                      style={{width: opp.probability}}
+                    ></div>
+                  </div>
+                  <span className="text-xs font-medium">{opp.probability}</span>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+);
+
+// Sub-component: Active Services View
+const ActiveServicesView = () => (
+  <div className="p-6 h-full overflow-auto">
+    <div className="flex items-center justify-between mb-6">
+      <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+        <Activity className="text-blue-600" />
+        Dịch vụ Đang chạy (Active Contracts)
+      </h2>
+    </div>
+
+    {/* Service Explainer */}
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+      {[
+        { icon: Package, title: "Supply Chain", desc: "Cung ứng nguyên liệu (API), tá dược", color: "text-blue-600", bg: "bg-blue-100" },
+        { icon: ShieldCheck, title: "RA & GMP", desc: "Tư vấn đăng ký, nâng cấp nhà máy", color: "text-purple-600", bg: "bg-purple-100" },
+        { icon: Truck, title: "Logistics", desc: "Kho GSP, Vận chuyển lạnh", color: "text-orange-600", bg: "bg-orange-100" },
+        { icon: TrendingUp, title: "Commercial", desc: "Phân phối & Tiếp thị", color: "text-green-600", bg: "bg-green-100" },
+      ].map((srv, idx) => (
+        <div key={idx} className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-start gap-3">
+          <div className={`p-2 rounded-lg ${srv.bg} ${srv.color}`}>
+            <srv.icon size={20} />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-slate-800">{srv.title}</h4>
+            <p className="text-xs text-slate-500 mt-1 leading-snug">{srv.desc}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <div className="space-y-4">
+      <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider mb-2">Hợp đồng đang thực hiện</h3>
+      {ACTIVE_SERVICES_DATA.map((srv) => (
+        <div key={srv.id} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+          <div className="flex justify-between items-start mb-4">
+            <div className="flex items-start gap-4">
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                {srv.category === 'Supply Chain' ? <Package size={24} className="text-blue-500"/> :
+                 srv.category === 'Logistics' ? <Truck size={24} className="text-orange-500"/> :
+                 <ShieldCheck size={24} className="text-purple-500"/>}
+              </div>
+              <div>
+                <h4 className="text-lg font-bold text-slate-800">{srv.serviceName}</h4>
+                <div className="flex items-center gap-2 text-sm text-slate-500 mt-1">
+                  <Building2 size={14} />
+                  {srv.client}
+                </div>
+              </div>
+            </div>
+            <span className="px-3 py-1 bg-green-50 text-green-700 text-xs font-bold rounded-full border border-green-100">
+              {srv.status}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm">
+             <div>
+               <p className="text-slate-400 text-xs mb-1">Loại dịch vụ</p>
+               <p className="font-medium text-slate-700">{srv.category}</p>
+             </div>
+             <div>
+               <p className="text-slate-400 text-xs mb-1">Thời hạn hợp đồng</p>
+               <div className="flex items-center gap-2 font-medium text-slate-700">
+                 <Calendar size={14} />
+                 {srv.startDate} - {srv.endDate}
+               </div>
+             </div>
+             <div>
+               <p className="text-slate-400 text-xs mb-1">Tiến độ tổng thể</p>
+               <div className="flex items-center gap-2">
+                 <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                   <div className="h-full bg-blue-600 rounded-full" style={{width: `${srv.progress}%`}}></div>
+                 </div>
+                 <span className="font-bold text-slate-700">{srv.progress}%</span>
+               </div>
+             </div>
+          </div>
+          
+          <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end gap-3">
+             <button className="text-sm text-slate-600 font-medium hover:text-blue-600 px-3 py-1">Chi tiết KPI</button>
+             <button className="text-sm bg-slate-900 text-white px-4 py-1.5 rounded-lg hover:bg-slate-800">Cập nhật tiến độ</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+export default function App() {
+  const [currentView, setCurrentView] = useState('directory'); 
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCompany, setSelectedCompany] = useState(null);
+  const [filterType, setFilterType] = useState("All");
+
+  // AI State
+  const [aiAnalysis, setAiAnalysis] = useState("");
+  const [aiEmail, setAiEmail] = useState("");
+  const [isAiProcessing, setIsAiProcessing] = useState(false);
+  const [activeAiTab, setActiveAiTab] = useState("swot"); // 'swot' or 'email'
+
+  // Logic lọc dữ liệu
+  const filteredData = useMemo(() => {
+    return INITIAL_DATA.filter(company => {
+      const matchSearch = 
+        company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        company.address.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        company.scope.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      const matchFilter = filterType === "All" || company.bkgStatus === filterType;
+
+      return matchSearch && matchFilter;
+    });
+  }, [searchTerm, filterType]);
+
+  const stats = {
+    total: filteredData.length,
+    vip: filteredData.filter(c => c.bkgStatus === 'VIP').length,
+    potential: filteredData.filter(c => c.bkgStatus === 'Potential').length
+  };
+
+  // AI Handlers
+  const handleAiAnalyze = async (company) => {
+    setIsAiProcessing(true);
+    setActiveAiTab("swot");
+    setAiAnalysis("");
+    
+    const prompt = `
+      Bạn là trợ lý bán hàng B2B chuyên ngành dược. Hãy phân tích SWOT ngắn gọn (tối đa 4 ý chính) cho khách hàng này để đội ngũ Sales của BKG 2.0 (chuyên cung cấp Nguyên liệu API, Logistics lạnh, Tư vấn GMP) tiếp cận.
+      
+      Thông tin khách hàng:
+      - Tên: ${company.name}
+      - Địa chỉ: ${company.address}
+      - Tiêu chuẩn: ${company.standard}
+      - Phạm vi sản xuất: ${company.scope}
+      - Tình trạng: ${company.status}
+      
+      Output format:
+      - 🎯 Điểm mạnh: ...
+      - ⚠️ Điểm yếu/Rủi ro: ...
+      - 💡 Cơ hội bán hàng BKG: ...
+    `;
+
+    const result = await generateGeminiContent(prompt);
+    setAiAnalysis(result);
+    setIsAiProcessing(false);
+  };
+
+  const handleAiEmail = async (company) => {
+    setIsAiProcessing(true);
+    setActiveAiTab("email");
+    setAiEmail("");
+
+    const prompt = `
+      Bạn là chuyên viên Sales của BKG 2.0. Hãy viết một email chào hàng chuyên nghiệp, ngắn gọn gửi cho ${company.contactPerson} tại ${company.name}.
+      
+      Mục tiêu: Đề xuất hợp tác dựa trên nhu cầu của họ (VD: Nếu họ làm thuốc tiêm -> Bán bao bì/Kho lạnh. Nếu làm Penicillin -> Bán nguyên liệu Beta-lactam).
+      
+      Thông tin khách hàng:
+      - Sản xuất: ${company.scope}
+      - Tiêu chuẩn: ${company.standard}
+      
+      Giọng văn: Trang trọng, đi thẳng vào vấn đề, đề xuất cuộc hẹn.
+    `;
+
+    const result = await generateGeminiContent(prompt);
+    setAiEmail(result);
+    setIsAiProcessing(false);
+  };
+
+  const renderContent = () => {
+    switch (currentView) {
+      case 'opportunities': return <OpportunitiesView />;
+      case 'services': return <ActiveServicesView />;
+      case 'market': return <MarketIntelligenceView />;
+      default:
+        return (
+          <>
+            <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shrink-0">
+              <div className="flex items-center gap-4 flex-1">
+                <div className="relative w-full max-w-md">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                  <input 
+                    type="text" 
+                    placeholder="Tìm công ty, hoạt chất, tỉnh thành..." 
+                    className="w-full pl-10 pr-4 py-2 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-100 focus:border-blue-400 outline-none transition-all text-sm"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <span className="px-3 py-1 bg-slate-100 rounded text-xs font-medium text-slate-600 flex items-center">
+                    Tổng: {stats.total}
+                  </span>
+                  <span className="px-3 py-1 bg-purple-50 rounded text-xs font-medium text-purple-600 flex items-center">
+                    VIP: {stats.vip}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <button className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
+                  + Thêm Công ty (Manual)
+                </button>
+              </div>
+            </header>
+
+            <div className="flex-1 overflow-auto p-6">
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 font-semibold tracking-wider">
+                      <th className="p-4 w-16">Mã</th>
+                      <th className="p-4">Tên Công Ty</th>
+                      <th className="p-4 hidden md:table-cell">Địa Chỉ</th>
+                      <th className="p-4">Tiêu Chuẩn</th>
+                      <th className="p-4">Phân Hạng BKG</th>
+                      <th className="p-4 w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredData.map((company) => (
+                      <tr 
+                        key={company.id} 
+                        className="hover:bg-blue-50/50 transition-colors cursor-pointer group"
+                        onClick={() => {
+                          setSelectedCompany(company);
+                          setAiAnalysis(""); 
+                          setAiEmail("");
+                        }}
+                      >
+                        <td className="p-4 font-mono text-xs text-slate-500">{company.id}</td>
+                        <td className="p-4">
+                          <div className="font-semibold text-blue-900 group-hover:text-blue-700">{company.name}</div>
+                          <div className="text-xs text-slate-500 mt-1 line-clamp-1">{company.scope}</div>
+                        </td>
+                        <td className="p-4 text-sm text-slate-600 hidden md:table-cell max-w-xs truncate">
+                          <div className="flex items-center gap-1">
+                            <MapPin size={12} className="shrink-0" />
+                            {company.address}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex flex-col items-start gap-1">
+                            <span className="text-xs font-bold text-slate-700 bg-slate-200 px-1.5 py-0.5 rounded">{company.standard}</span>
+                            <StatusBadge status={company.status} />
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <BkgBadge status={company.bkgStatus} />
+                        </td>
+                        <td className="p-4 text-slate-400">
+                          <MoreHorizontal size={16} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                
+                {filteredData.length === 0 && (
+                  <div className="p-12 text-center text-slate-500">
+                    <Package className="w-12 h-12 mx-auto text-slate-300 mb-3" />
+                    <p>Không tìm thấy công ty nào phù hợp với từ khóa "{searchTerm}"</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </>
+        );
+    }
+  };
+
+  return (
+    <div className="flex h-screen bg-slate-50 text-slate-800 font-sans overflow-hidden">
+      
+      {/* SIDEBAR */}
+      <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shadow-sm z-10 hidden md:flex shrink-0">
+        <div className="p-6 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-blue-700 font-bold text-xl">
+            <Activity className="w-8 h-8" />
+            <span>BKG 2.0</span>
+          </div>
+          <p className="text-xs text-slate-500 mt-1 uppercase tracking-wider font-semibold">Pharma Services Platform</p>
+        </div>
+
+        <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
+          <div className="text-xs font-semibold text-slate-400 mb-2 px-2">MENU CHÍNH</div>
+          
+          <button 
+            onClick={() => setCurrentView('directory')}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors ${currentView === 'directory' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'}`}
+          >
+            <Building2 size={18} />
+            <span>Danh bạ GMP</span>
+          </button>
+          
+          <button 
+            onClick={() => setCurrentView('opportunities')}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors ${currentView === 'opportunities' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'}`}
+          >
+            <Briefcase size={18} />
+            <span>Cơ hội bán hàng</span>
+          </button>
+          
+          <button 
+            onClick={() => setCurrentView('services')}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors ${currentView === 'services' ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50'}`}
+          >
+            <Activity size={18} />
+            <span>Dịch vụ đang chạy</span>
+          </button>
+          
+          <div className="my-4 border-t border-slate-100 mx-2"></div>
+          
+          <div className="text-xs font-semibold text-slate-400 mb-2 px-2">FRONT OFFICE</div>
+          <button 
+            onClick={() => setCurrentView('market')}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors ${currentView === 'market' ? 'bg-blue-900 text-white shadow-md' : 'text-slate-600 hover:bg-slate-50'}`}
+          >
+            <Globe size={18} />
+            <span>Market Intelligence</span>
+          </button>
+
+          <div className="mt-6 text-xs font-semibold text-slate-400 mb-2 px-2">LỌC THEO QUAN HỆ</div>
+          {['VIP', 'Partner', 'Potential', 'New'].map(status => (
+            <button 
+              key={status}
+              onClick={() => {
+                setFilterType(status === filterType ? 'All' : status);
+                setCurrentView('directory'); 
+              }}
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg font-medium transition-colors text-sm ${filterType === status ? 'bg-slate-200 text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              <span>{status} Clients</span>
+              {filterType === status && <CheckCircle2 size={14} className="text-blue-600"/>}
+            </button>
+          ))}
+        </nav>
+
+        <div className="p-4 border-t border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs">CS</div>
+            <div>
+              <p className="text-sm font-medium">CS Admin</p>
+              <p className="text-xs text-slate-500">Support Team</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* MAIN CONTENT AREA */}
+      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+        {renderContent()}
+
+        {/* DETAIL PANEL (SLIDE OVERS) */}
+        {currentView === 'directory' && selectedCompany && (
+          <div className="absolute inset-0 z-50 flex justify-end bg-slate-900/20 backdrop-blur-sm" onClick={() => setSelectedCompany(null)}>
+            <div 
+              className="w-full max-w-2xl bg-white h-full shadow-2xl overflow-y-auto animate-in slide-in-from-right duration-300"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="sticky top-0 bg-white z-10 border-b border-slate-100 px-8 py-6 flex justify-between items-start">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="font-mono text-xs text-slate-400 border border-slate-200 px-1 rounded">{selectedCompany.id}</span>
+                    <BkgBadge status={selectedCompany.bkgStatus} />
+                  </div>
+                  <h2 className="text-xl font-bold text-slate-800 leading-snug">{selectedCompany.name}</h2>
+                </div>
+                <button 
+                  onClick={() => setSelectedCompany(null)}
+                  className="p-2 hover:bg-slate-100 rounded-full transition-colors"
+                >
+                  <X size={24} className="text-slate-400" />
+                </button>
+              </div>
+
+              <div className="p-8 space-y-8">
+                {/* AI SECTION */}
+                <section className="bg-gradient-to-r from-indigo-50 to-blue-50 p-6 rounded-xl border border-blue-100">
+                   <div className="flex items-center justify-between mb-4">
+                     <h3 className="text-sm font-bold text-indigo-900 uppercase tracking-wide flex items-center gap-2">
+                       <Sparkles size={16} className="text-indigo-600"/>
+                       AI Sales Assistant
+                     </h3>
+                     <span className="text-[10px] font-bold bg-white text-indigo-600 px-2 py-1 rounded border border-indigo-100">POWERED BY GEMINI</span>
+                   </div>
+                   
+                   <div className="flex gap-3 mb-4">
+                     <button 
+                       onClick={() => handleAiAnalyze(selectedCompany)}
+                       disabled={isAiProcessing}
+                       className={`flex-1 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${activeAiTab === 'swot' && (aiAnalysis || isAiProcessing) ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200'}`}
+                     >
+                       {isAiProcessing && activeAiTab === 'swot' ? <Loader2 size={16} className="animate-spin"/> : <BarChart3 size={16} />}
+                       Phân tích SWOT
+                     </button>
+                     <button 
+                       onClick={() => handleAiEmail(selectedCompany)}
+                       disabled={isAiProcessing}
+                       className={`flex-1 py-2 rounded-lg text-sm font-medium flex items-center justify-center gap-2 transition-all ${activeAiTab === 'email' && (aiEmail || isAiProcessing) ? 'bg-indigo-600 text-white shadow-md' : 'bg-white text-indigo-700 hover:bg-indigo-50 border border-indigo-200'}`}
+                     >
+                       {isAiProcessing && activeAiTab === 'email' ? <Loader2 size={16} className="animate-spin"/> : <MessageSquare size={16} />}
+                       Soạn Email Chào Hàng
+                     </button>
+                   </div>
+
+                   {/* AI OUTPUT AREA */}
+                   {(aiAnalysis || aiEmail) && !isAiProcessing && (
+                     <div className="bg-white p-4 rounded-lg border border-indigo-100 shadow-sm animate-in fade-in slide-in-from-top-2">
+                        <div className="flex justify-between items-center mb-2">
+                          <span className="text-xs font-bold text-slate-400 uppercase">{activeAiTab === 'swot' ? 'Kết quả phân tích' : 'Email gợi ý'}</span>
+                          <button className="text-slate-400 hover:text-indigo-600" title="Copy"><Copy size={14}/></button>
+                        </div>
+                        <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line font-medium">
+                          {activeAiTab === 'swot' ? aiAnalysis : aiEmail}
+                        </div>
+                     </div>
+                   )}
+                </section>
+
+                <section>
+                  <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide mb-4 flex items-center gap-2">
+                    <Building2 size={16} className="text-blue-600"/>
+                    Thông tin cơ sở
+                  </h3>
+                  <div className="grid gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                    <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
+                      <span className="text-slate-500">Địa chỉ:</span>
+                      <span className="text-slate-800 font-medium">{selectedCompany.address}</span>
+                    </div>
+                    <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
+                      <span className="text-slate-500">Người liên hệ:</span>
+                      <div className="flex items-center gap-2">
+                        <User size={14} className="text-slate-400"/>
+                        <span className="text-slate-800 font-medium">{selectedCompany.contactPerson}</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-[120px_1fr] gap-2 text-sm">
+                      <span className="text-slate-500">Điện thoại:</span>
+                      <div className="flex items-center gap-2 text-blue-600 font-medium cursor-pointer hover:underline">
+                        <Phone size={14} />
+                        {selectedCompany.phone}
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section>
+                  <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide mb-4 flex items-center gap-2">
+                    <FileText size={16} className="text-blue-600"/>
+                    Dữ liệu GMP & Phạm vi
+                  </h3>
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="bg-slate-50 px-4 py-3 border-b border-slate-200 grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="block text-xs text-slate-500">Số GCN</span>
+                        <span className="font-mono font-medium">{selectedCompany.certNumber}</span>
+                      </div>
+                      <div>
+                        <span className="block text-xs text-slate-500">Ngày hết hạn</span>
+                        <div className="flex items-center gap-1 font-medium text-slate-800">
+                          <Calendar size={14} className="text-slate-400"/>
+                          {selectedCompany.expiryDate}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-4">
+                      <p className="text-xs text-slate-500 mb-2 font-semibold">PHẠM VI CHỨNG NHẬN:</p>
+                      <p className="text-sm text-slate-700 leading-relaxed bg-blue-50/50 p-3 rounded-lg border border-blue-100">
+                        {selectedCompany.scope}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                <div className="h-12"></div>
+              </div>
+            </div>
+          </div>
+        )}
+
+      </main>
+    </div>
+  );
+}
